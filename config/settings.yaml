@@ -1,0 +1,24 @@
+priority:
+  vip_senders:
+    - ceo@company.com
+    - director@company.com
+  urgent_keywords:
+    - urgente
+    - urgent
+    - hoy
+    - today
+    - asap
+    - bloqueado
+    - blocked
+  newsletter_patterns:
+    - no-reply@
+    - noreply@
+    - notifications@
+    - newsletter@
+
+routing:
+  summary_recipients:
+    - your.user@company.com
+  send_digest_email: false
+  send_teams_webhook: false
+  teams_webhook_url: ""

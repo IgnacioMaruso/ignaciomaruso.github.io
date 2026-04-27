@@ -1,0 +1,6 @@
+Genera un resumen ejecutivo diario de correos con:
+1) Top urgentes
+2) Pendientes con deadline
+3) Bloqueos
+4) Solo FYI
+5) Acciones recomendadas
