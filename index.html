@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consorcio Estudio Magallanes - CRM</title>
+  <style>
+    :root { font-family: Inter, system-ui, Arial, sans-serif; color-scheme: light; }
+    body { margin: 0; background: #f5f7fb; color: #1f2937; }
+    header { background: #0f172a; color: #fff; padding: 1rem 1.2rem; }
+    h1 { margin: 0; font-size: 1.1rem; }
+    main { padding: 1rem; max-width: 1200px; margin: 0 auto; }
+    .tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    button { border: 1px solid #cbd5e1; background: #fff; padding: .45rem .7rem; border-radius: .5rem; cursor: pointer; }
+    button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: .7rem; padding: 1rem; margin-bottom: 1rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .8rem; }
+    input, select, textarea { width: 100%; padding: .45rem; border: 1px solid #cbd5e1; border-radius: .4rem; box-sizing: border-box; }
+    label { font-size: .85rem; display: block; margin-bottom: .25rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: .5rem; text-align: left; }
+    .kpi { font-size: 1.2rem; font-weight: 700; }
+    .muted { color: #64748b; font-size: .9rem; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Consorcio Estudio Magallanes · CRM Operativo</h1>
+</header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <section id="app"></section>
+</main>
+<script>
+const storeKey = 'crm_consorcio_magallanes_v1';
+let db = JSON.parse(localStorage.getItem(storeKey) || '{"edificios":[],"unidades":[],"inquilinos":[],"reclamos":[],"expensas":[],"multas":[]}');
+const tabs = ['Dashboard', 'Edificios', 'Unidades/Inquilinos', 'Reclamos', 'Expensas', 'Multas'];
+let currentTab = 'Dashboard';
+
+function save() { localStorage.setItem(storeKey, JSON.stringify(db)); render(); }
+function id() { return Math.random().toString(36).slice(2, 10); }
+function el(html){ const d=document.createElement('div'); d.innerHTML=html.trim(); return d.firstChild; }
+function buildingName(id){ return db.edificios.find(e=>e.id===id)?.nombre || '-'; }
+function unitName(id){ const u=db.unidades.find(x=>x.id===id); return u?`${u.identificador}`:'-'; }
+function tenantName(id){ const i=db.inquilinos.find(x=>x.id===id); return i?`${i.nombre} ${i.apellido}`:'-'; }
+
+function renderTabs(){
+  const t = document.getElementById('tabs'); t.innerHTML='';
+  tabs.forEach(tab=>{ const b=el(`<button class="${tab===currentTab?'active':''}">${tab}</button>`); b.onclick=()=>{currentTab=tab; render();}; t.appendChild(b); });
+}
+
+function renderDashboard(){
+  const abiertos = db.reclamos.filter(r => ['nuevo','en_gestion'].includes(r.estado)).length;
+  const pendientes = db.expensas.filter(e => e.estado !== 'pagado').reduce((a,b)=>a+b.monto,0);
+  const multasPend = db.multas.filter(m => m.estado === 'pendiente').length;
+  return `
+  <div class="grid">
+    <div class="card"><div class="muted">Reclamos abiertos</div><div class="kpi">${abiertos}</div></div>
+    <div class="card"><div class="muted">Expensas pendientes</div><div class="kpi">$${pendientes.toLocaleString('es-AR')}</div></div>
+    <div class="card"><div class="muted">Multas pendientes</div><div class="kpi">${multasPend}</div></div>
+    <div class="card"><div class="muted">Edificios activos</div><div class="kpi">${db.edificios.length}</div></div>
+  </div>
+  <div class="card">
+    <h3>Últimos reclamos</h3>
+    <table><thead><tr><th>Fecha</th><th>Edificio</th><th>Unidad</th><th>Categoría</th><th>Estado</th></tr></thead>
+    <tbody>${db.reclamos.slice(-8).reverse().map(r=>`<tr><td>${r.fecha}</td><td>${buildingName(r.edificio_id)}</td><td>${unitName(r.unidad_id)}</td><td>${r.categoria}</td><td>${r.estado}</td></tr>`).join('') || '<tr><td colspan="5">Sin datos</td></tr>'}</tbody></table>
+  </div>`;
+}
+
+function renderEdificios(){ return `
+  <div class="card"><h3>Nuevo edificio</h3>
+    <div class="grid">
+      <div><label>Nombre</label><input id="ed_nombre"></div>
+      <div><label>Dirección</label><input id="ed_dir"></div>
+      <div><label>Observaciones</label><input id="ed_obs"></div>
+      <div style="display:flex;align-items:end;"><button onclick="addEdificio()">Guardar</button></div>
+    </div>
+  </div>
+  <div class="card"><h3>Listado</h3><table><thead><tr><th>Nombre</th><th>Dirección</th></tr></thead><tbody>${db.edificios.map(e=>`<tr><td>${e.nombre}</td><td>${e.direccion}</td></tr>`).join('') || '<tr><td colspan="2">Sin edificios</td></tr>'}</tbody></table></div>`; }
+
+function renderUnidades(){ return `
+  <div class="card"><h3>Nueva unidad + inquilino</h3>
+  <div class="grid">
+    <div><label>Edificio</label><select id="u_ed">${db.edificios.map(e=>`<option value="${e.id}">${e.nombre}</option>`).join('')}</select></div>
+    <div><label>Piso</label><input id="u_piso"></div>
+    <div><label>Dpto</label><input id="u_dep"></div>
+    <div><label>Identificador</label><input id="u_idf" placeholder="3B"></div>
+    <div><label>Nombre</label><input id="i_nom"></div>
+    <div><label>Apellido</label><input id="i_ape"></div>
+    <div><label>Teléfono</label><input id="i_tel"></div>
+    <div><label>Email</label><input id="i_mail"></div>
+    <div style="display:flex;align-items:end;"><button onclick="addUnidadInquilino()">Guardar</button></div>
+  </div></div>
+  <div class="card"><h3>Unidades</h3><table><thead><tr><th>Edificio</th><th>Unidad</th><th>Inquilino</th><th>Contacto</th></tr></thead><tbody>
+  ${db.unidades.map(u=>{ const i=db.inquilinos.find(x=>x.unidad_id===u.id); return `<tr><td>${buildingName(u.edificio_id)}</td><td>${u.identificador}</td><td>${i?`${i.nombre} ${i.apellido}`:'-'}</td><td>${i?`${i.telefono} | ${i.email}`:'-'}</td></tr>`; }).join('') || '<tr><td colspan="4">Sin datos</td></tr>'}
+  </tbody></table></div>`; }
+
+function renderReclamos(){ return `
+<div class="card"><h3>Nuevo reclamo</h3><div class="grid">
+<div><label>Edificio</label><select id="r_ed" onchange="fillUnits('r_ed','r_un')">${db.edificios.map(e=>`<option value="${e.id}">${e.nombre}</option>`)}</select></div>
+<div><label>Unidad</label><select id="r_un"></select></div>
+<div><label>Categoría</label><select id="r_cat"><option>plomeria</option><option>electricidad</option><option>ascensor</option><option>limpieza</option><option>ruidos</option><option>otro</option></select></div>
+<div><label>Canal</label><select id="r_canal"><option>whatsapp</option><option>manychat</option><option>telefono</option></select></div>
+<div><label>Estado</label><select id="r_estado"><option>nuevo</option><option>en_gestion</option><option>resuelto</option><option>cerrado</option></select></div>
+<div style="grid-column:1/-1"><label>Descripción</label><textarea id="r_desc"></textarea></div>
+<div style="display:flex;align-items:end;"><button onclick="addReclamo()">Guardar</button></div>
+</div></div>
+<div class="card"><h3>Listado de reclamos</h3><table><thead><tr><th>Fecha</th><th>Edificio</th><th>Unidad</th><th>Categoría</th><th>Estado</th></tr></thead><tbody>${db.reclamos.map(r=>`<tr><td>${r.fecha}</td><td>${buildingName(r.edificio_id)}</td><td>${unitName(r.unidad_id)}</td><td>${r.categoria}</td><td>${r.estado}</td></tr>`).join('') || '<tr><td colspan="5">Sin reclamos</td></tr>'}</tbody></table></div>`; }
+
+function renderExpensas(){ return `<div class="card"><h3>Cargar expensa</h3><div class="grid">
+<div><label>Unidad</label><select id="e_un">${db.unidades.map(u=>`<option value="${u.id}">${buildingName(u.edificio_id)} - ${u.identificador}</option>`)}</select></div>
+<div><label>Período</label><input id="e_periodo" placeholder="2026-05"></div>
+<div><label>Monto</label><input id="e_monto" type="number"></div>
+<div><label>Estado</label><select id="e_estado"><option>pendiente</option><option>pagado</option><option>vencido</option></select></div>
+<div style="display:flex;align-items:end;"><button onclick="addExpensa()">Guardar</button></div>
+</div></div>
+<div class="card"><h3>Listado</h3><table><thead><tr><th>Unidad</th><th>Período</th><th>Monto</th><th>Estado</th></tr></thead><tbody>${db.expensas.map(e=>`<tr><td>${buildingName(e.edificio_id)} - ${unitName(e.unidad_id)}</td><td>${e.periodo}</td><td>$${e.monto.toLocaleString('es-AR')}</td><td>${e.estado}</td></tr>`).join('') || '<tr><td colspan="4">Sin expensas</td></tr>'}</tbody></table></div>`; }
+
+function renderMultas(){ return `<div class="card"><h3>Cargar multa</h3><div class="grid">
+<div><label>Unidad</label><select id="m_un">${db.unidades.map(u=>`<option value="${u.id}">${buildingName(u.edificio_id)} - ${u.identificador}</option>`)}</select></div>
+<div><label>Período</label><input id="m_periodo" placeholder="2026-05"></div>
+<div><label>Monto</label><input id="m_monto" type="number"></div>
+<div><label>Motivo</label><input id="m_motivo"></div>
+<div><label>Estado</label><select id="m_estado"><option>pendiente</option><option>pagada</option><option>anulada</option></select></div>
+<div style="display:flex;align-items:end;"><button onclick="addMulta()">Guardar</button></div>
+</div></div>
+<div class="card"><h3>Listado</h3><table><thead><tr><th>Unidad</th><th>Período</th><th>Monto</th><th>Estado</th></tr></thead><tbody>${db.multas.map(m=>`<tr><td>${buildingName(m.edificio_id)} - ${unitName(m.unidad_id)}</td><td>${m.periodo}</td><td>$${m.monto.toLocaleString('es-AR')}</td><td>${m.estado}</td></tr>`).join('') || '<tr><td colspan="4">Sin multas</td></tr>'}</tbody></table></div>`; }
+
+function fillUnits(edSelId, unitSelId){ const ed=document.getElementById(edSelId)?.value; const sel=document.getElementById(unitSelId); if(!sel) return; sel.innerHTML=db.unidades.filter(u=>u.edificio_id===ed).map(u=>`<option value="${u.id}">${u.identificador}</option>`).join(''); }
+function addEdificio(){ db.edificios.push({id:id(), nombre:ed_nombre.value, direccion:ed_dir.value, observaciones:ed_obs.value}); save(); }
+function addUnidadInquilino(){ const unit={id:id(),edificio_id:u_ed.value,piso:u_piso.value,departamento:u_dep.value,identificador:u_idf.value}; db.unidades.push(unit); db.inquilinos.push({id:id(),unidad_id:unit.id,nombre:i_nom.value,apellido:i_ape.value,telefono:i_tel.value,email:i_mail.value}); save(); }
+function addReclamo(){ db.reclamos.push({id:id(),edificio_id:r_ed.value,unidad_id:r_un.value,categoria:r_cat.value,canal:r_canal.value,estado:r_estado.value,descripcion:r_desc.value,fecha:new Date().toISOString().slice(0,10)}); save(); }
+function addExpensa(){ const u=db.unidades.find(x=>x.id===e_un.value); db.expensas.push({id:id(),unidad_id:e_un.value,edificio_id:u?.edificio_id,periodo:e_periodo.value,monto:Number(e_monto.value||0),estado:e_estado.value}); save(); }
+function addMulta(){ const u=db.unidades.find(x=>x.id===m_un.value); db.multas.push({id:id(),unidad_id:m_un.value,edificio_id:u?.edificio_id,periodo:m_periodo.value,monto:Number(m_monto.value||0),estado:m_estado.value,motivo:m_motivo.value}); save(); }
+
+function render(){
+  renderTabs();
+  const app = document.getElementById('app');
+  app.innerHTML = currentTab==='Dashboard'?renderDashboard():currentTab==='Edificios'?renderEdificios():currentTab==='Unidades/Inquilinos'?renderUnidades():currentTab==='Reclamos'?renderReclamos():currentTab==='Expensas'?renderExpensas():renderMultas();
+  if(currentTab==='Reclamos') fillUnits('r_ed','r_un');
+}
+render();
+</script>
+</body>
+</html>
