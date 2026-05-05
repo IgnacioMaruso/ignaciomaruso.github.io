@@ -1,30 +1,42 @@
 # Consorcio Estudio Magallanes - CRM
 
-MVP de CRM web para administración de consorcios, listo para publicar en GitHub Pages.
+MVP de CRM web para administración de consorcios.
 
-## Funcionalidades incluidas
-- Dashboard con métricas rápidas.
-- Alta/listado de edificios.
-- Alta de unidades e inquilinos dentro del edificio.
-- Registro y seguimiento básico de reclamos.
-- Carga manual de expensas.
-- Carga manual de multas.
-- Persistencia local en navegador con `localStorage`.
+## Arquitectura (multi-equipo)
+- **Frontend:** `index.html` (se puede publicar en GitHub Pages).
+- **Backend:** API Node/Express (`backend.js`).
+- **Base de datos:** PostgreSQL (tablas en `sql/schema.sql`).
 
-## Uso local
+Con esta arquitectura, la información queda en una base central y se puede usar desde varios equipos al mismo tiempo.
+
+## Configuración rápida
+
+### 1) Base de datos PostgreSQL
+Crear una base (Supabase/Neon/Render/etc.) y ejecutar:
+
+```sql
+-- correr en PostgreSQL
+\i sql/schema.sql
+```
+
+### 2) Backend
+```bash
+npm install
+export DATABASE_URL="postgresql://USER:PASS@HOST:5432/DB"
+npm start
+```
+API por defecto en `http://localhost:3000`.
+
+### 3) Frontend
 Abrí `index.html` en el navegador.
+Al iniciar, pide la **URL de la API** (ej: `http://localhost:3000` o URL pública de Render).
 
-## Publicación en GitHub Pages
-1. Subí estos archivos al repositorio.
-2. En GitHub, ir a **Settings > Pages**.
-3. En **Build and deployment**, seleccionar:
-   - Source: `Deploy from a branch`
-   - Branch: `main` (root)
-4. Guardar y esperar la URL pública.
+## Deploy sugerido
+- Frontend en GitHub Pages.
+- Backend en Render/Railway/Fly.io.
+- PostgreSQL en Supabase/Neon.
 
-## Próximos pasos sugeridos
-- Login real con usuarios y contraseña.
-- Base de datos PostgreSQL.
-- API backend para operación multiusuario.
-- Integración con WhatsApp Business / ManyChat.
-- Adjuntos de fotos para reclamos y comprobantes.
+## Endpoints
+- `GET /health`
+- `GET /api/db`
+- `POST /api/:table` (`edificios`, `unidades`, `inquilinos`, `reclamos`, `expensas`, `multas`)

@@ -32,12 +32,14 @@
   <section id="app"></section>
 </main>
 <script>
-const storeKey = 'crm_consorcio_magallanes_v1';
-let db = JSON.parse(localStorage.getItem(storeKey) || '{"edificios":[],"unidades":[],"inquilinos":[],"reclamos":[],"expensas":[],"multas":[]}');
+const API_BASE = localStorage.getItem('crm_api_base') || prompt('URL de la API (ej: https://tu-backend.onrender.com)', localStorage.getItem('crm_api_base') || 'http://localhost:3000');
+if (API_BASE) localStorage.setItem('crm_api_base', API_BASE);
+let db = {edificios:[],unidades:[],inquilinos:[],reclamos:[],expensas:[],multas:[]};
 const tabs = ['Dashboard', 'Edificios', 'Unidades/Inquilinos', 'Reclamos', 'Expensas', 'Multas'];
 let currentTab = 'Dashboard';
 
-function save() { localStorage.setItem(storeKey, JSON.stringify(db)); render(); }
+async function loadDB(){ const r=await fetch(`${API_BASE}/api/db`); db=await r.json(); }
+async function create(table, payload){ await fetch(`${API_BASE}/api/${table}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); await loadDB(); render(); }
 function id() { return Math.random().toString(36).slice(2, 10); }
 function el(html){ const d=document.createElement('div'); d.innerHTML=html.trim(); return d.firstChild; }
 function buildingName(id){ return db.edificios.find(e=>e.id===id)?.nombre || '-'; }
@@ -127,11 +129,11 @@ function renderMultas(){ return `<div class="card"><h3>Cargar multa</h3><div cla
 <div class="card"><h3>Listado</h3><table><thead><tr><th>Unidad</th><th>Período</th><th>Monto</th><th>Estado</th></tr></thead><tbody>${db.multas.map(m=>`<tr><td>${buildingName(m.edificio_id)} - ${unitName(m.unidad_id)}</td><td>${m.periodo}</td><td>$${m.monto.toLocaleString('es-AR')}</td><td>${m.estado}</td></tr>`).join('') || '<tr><td colspan="4">Sin multas</td></tr>'}</tbody></table></div>`; }
 
 function fillUnits(edSelId, unitSelId){ const ed=document.getElementById(edSelId)?.value; const sel=document.getElementById(unitSelId); if(!sel) return; sel.innerHTML=db.unidades.filter(u=>u.edificio_id===ed).map(u=>`<option value="${u.id}">${u.identificador}</option>`).join(''); }
-function addEdificio(){ db.edificios.push({id:id(), nombre:ed_nombre.value, direccion:ed_dir.value, observaciones:ed_obs.value}); save(); }
-function addUnidadInquilino(){ const unit={id:id(),edificio_id:u_ed.value,piso:u_piso.value,departamento:u_dep.value,identificador:u_idf.value}; db.unidades.push(unit); db.inquilinos.push({id:id(),unidad_id:unit.id,nombre:i_nom.value,apellido:i_ape.value,telefono:i_tel.value,email:i_mail.value}); save(); }
-function addReclamo(){ db.reclamos.push({id:id(),edificio_id:r_ed.value,unidad_id:r_un.value,categoria:r_cat.value,canal:r_canal.value,estado:r_estado.value,descripcion:r_desc.value,fecha:new Date().toISOString().slice(0,10)}); save(); }
-function addExpensa(){ const u=db.unidades.find(x=>x.id===e_un.value); db.expensas.push({id:id(),unidad_id:e_un.value,edificio_id:u?.edificio_id,periodo:e_periodo.value,monto:Number(e_monto.value||0),estado:e_estado.value}); save(); }
-function addMulta(){ const u=db.unidades.find(x=>x.id===m_un.value); db.multas.push({id:id(),unidad_id:m_un.value,edificio_id:u?.edificio_id,periodo:m_periodo.value,monto:Number(m_monto.value||0),estado:m_estado.value,motivo:m_motivo.value}); save(); }
+async function addEdificio(){ await create('edificios',{id:id(), nombre:ed_nombre.value, direccion:ed_dir.value, observaciones:ed_obs.value}); }
+async function addUnidadInquilino(){ const unit={id:id(),edificio_id:u_ed.value,piso:u_piso.value,departamento:u_dep.value,identificador:u_idf.value}; await create('unidades',unit); await create('inquilinos',{id:id(),unidad_id:unit.id,nombre:i_nom.value,apellido:i_ape.value,telefono:i_tel.value,email:i_mail.value}); }
+async function addReclamo(){ await create('reclamos',{id:id(),edificio_id:r_ed.value,unidad_id:r_un.value,categoria:r_cat.value,canal:r_canal.value,estado:r_estado.value,descripcion:r_desc.value,fecha:new Date().toISOString().slice(0,10)}); }
+async function addExpensa(){ const u=db.unidades.find(x=>x.id===e_un.value); await create('expensas',{id:id(),unidad_id:e_un.value,edificio_id:u?.edificio_id,periodo:e_periodo.value,monto:Number(e_monto.value||0),estado:e_estado.value}); }
+async function addMulta(){ const u=db.unidades.find(x=>x.id===m_un.value); await create('multas',{id:id(),unidad_id:m_un.value,edificio_id:u?.edificio_id,periodo:m_periodo.value,monto:Number(m_monto.value||0),estado:m_estado.value,motivo:m_motivo.value}); }
 
 function render(){
   renderTabs();
@@ -139,7 +141,7 @@ function render(){
   app.innerHTML = currentTab==='Dashboard'?renderDashboard():currentTab==='Edificios'?renderEdificios():currentTab==='Unidades/Inquilinos'?renderUnidades():currentTab==='Reclamos'?renderReclamos():currentTab==='Expensas'?renderExpensas():renderMultas();
   if(currentTab==='Reclamos') fillUnits('r_ed','r_un');
 }
-render();
+loadDB().then(render).catch(err=>alert(`No se pudo conectar a la API: ${err.message}`));
 </script>
 </body>
 </html>
